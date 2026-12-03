@@ -1,0 +1,14 @@
+{
+  "name": "claude-wrapped",
+  "version": "1.0.0",
+  "description": "Tu año con Claude contado como un Wrapped, en español. Corre en tu computador y no sube nada.",
+  "type": "module",
+  "bin": { "claude-wrapped": "wrapped.mjs" },
+  "scripts": {
+    "demo": "node wrapped.mjs --demo",
+    "test": "node pruebas/humo.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "private": true
+}

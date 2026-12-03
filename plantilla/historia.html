@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Wrapped</title>
+<style>
+@font-face{font-family:"Titulos";src:url("%%FUENTE_TITULOS%%") format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:block}
+@font-face{font-family:"Texto";src:url("%%FUENTE_TEXTO%%") format("woff2");font-weight:100 900;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#1a100c;overflow:hidden;-webkit-tap-highlight-color:transparent}
+/* Lo que queda por fuera de la lámina toma el color de la lámina, más apagado. */
+body{background:
+    radial-gradient(ellipse 60% 70% at 12% 10%,var(--fuera1,#6a2f1c),transparent 70%),
+    radial-gradient(ellipse 65% 75% at 90% 92%,var(--fuera3,#8a4a2a),transparent 72%),
+    linear-gradient(160deg,var(--fuera2,#2a1510),var(--fuera4,#3a1c12));
+  transition:--fuera1 .7s ease,--fuera2 .7s ease,--fuera3 .7s ease,--fuera4 .7s ease}
+@property --fuera1{syntax:'<color>';inherits:true;initial-value:#6a2f1c}
+@property --fuera2{syntax:'<color>';inherits:true;initial-value:#2a1510}
+@property --fuera3{syntax:'<color>';inherits:true;initial-value:#8a4a2a}
+@property --fuera4{syntax:'<color>';inherits:true;initial-value:#3a1c12}
+body{display:grid;place-items:center;font-family:"Texto",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+.escena{position:relative;height:min(calc(100dvh - 24px),920px);aspect-ratio:9/16;max-width:100vw;overflow:hidden;border-radius:18px;
+  color:var(--tinta,#fff);user-select:none;-webkit-user-select:none;touch-action:manipulation;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+@media (max-width:600px),(max-height:480px){.escena{height:100dvh;width:100vw;aspect-ratio:auto;border-radius:0}}
+canvas.fondo{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .7s ease}
+canvas.fondo.visible{opacity:1}
+
+/* barras de avance, cabecera y pie */
+.avance{position:absolute;z-index:5;top:.8em;left:1.5em;right:1.5em;display:flex;gap:.18em}
+.avance span{flex:1;height:2px;background:rgba(255,255,255,.28);overflow:hidden}
+.avance i{display:block;height:100%;width:0;background:#fff}
+.cabeza{position:absolute;z-index:5;top:1.7em;left:1.5em;right:1.5em;display:flex;align-items:flex-start;gap:1.6em;
+  font-size:.52em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;line-height:1.25}
+.cabeza .botones{margin-left:auto;display:flex;gap:.5em}
+.cabeza button{width:2.9em;height:2.9em;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.22);backdrop-filter:blur(6px)}
+.cabeza button:focus-visible,.accion:focus-visible,.muestra:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cabeza svg{width:1.3em;height:1.3em;fill:currentColor}
+.pie{position:absolute;z-index:5;bottom:1.3em;left:1.5em;right:1.5em;display:flex;justify-content:flex-end;align-items:flex-end;
+  font-size:.52em;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.sello{font-family:"Titulos";font-weight:900;font-stretch:150%;font-size:1.25em;letter-spacing:0}
+.pie .sello{margin-left:auto}
+/* "Hecho por" con el logo, solo en la última lámina. El logo es una máscara que toma el color del texto. */
+.hechoPor{display:flex;align-items:center;gap:.7em}
+.hechoPor[hidden]{display:none}
+.hechoPor span{opacity:.7;font-weight:600}
+.hechoPor i{display:block;height:2.3em;aspect-ratio:900/262;background:currentColor;-webkit-mask:var(--logo) center/contain no-repeat;mask:var(--logo) center/contain no-repeat}
+.sello span{font-family:"Texto";font-weight:500;font-size:.8em;letter-spacing:.05em;opacity:.62;margin-left:.5em}
+
+/* lámina */
+.lamina{position:absolute;z-index:2;inset:5.4em 1.5em 4.6em;display:flex;flex-direction:column;justify-content:center}
+.empuja{height:1.7em;flex:none}
+.mega{font-family:"Titulos";font-weight:900;font-stretch:150%;text-transform:uppercase;line-height:.9;letter-spacing:-.012em;color:var(--mega,inherit)}
+.mega .sube>span{white-space:nowrap}
+.sube{display:block;overflow:hidden;padding-top:.06em}
+.sube>span{display:inline-block;transform:translateY(108%);transition:transform .85s cubic-bezier(.16,.84,.26,1);transition-delay:var(--d,0s)}
+.viva .sube>span{transform:none}
+.aparece{opacity:0;transform:translateY(.5em);transition:opacity .6s ease,transform .6s ease;transition-delay:var(--d,.3s)}
+.viva .aparece{opacity:1;transform:none}
+.frase{font-size:1.2em;line-height:1.28;font-weight:500;max-width:19em;text-wrap:pretty}
+.frase b{font-weight:700;color:var(--acento)}
+.nota{font-size:.68em;line-height:1.35;opacity:.7;max-width:26em}
+.titulo{font-family:"Titulos";font-weight:900;font-stretch:135%;text-transform:uppercase;font-size:1.72em;line-height:.98;letter-spacing:-.01em;color:var(--mega,inherit)}
+.titulo+.frase{margin-top:.7em}
+.mega+.frase,.mega+.titulo+.frase{margin-top:.6em}
+.ficha{display:grid;grid-template-columns:auto 1fr;gap:.25em 1.4em;font-size:.6em;letter-spacing:.05em;text-transform:uppercase;line-height:1.3}
+.ficha dt{opacity:.62;font-weight:500}.ficha dd{font-weight:700}
+
+/* piezas */
+/* Tarjetas: vidrio translúcido que deja ver el color del fondo de la lámina. */
+.vidrio{background:linear-gradient(145deg,rgba(255,255,255,.11),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.22);border-radius:1.15em;
+  -webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);padding:1.05em 1.1em;
+  box-shadow:0 .9em 2.4em rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.06)}
+.caja{font-size:1.1em;line-height:1.36;font-weight:500;min-height:7em}
+.caja::before{content:"›";color:var(--acento);font-weight:800;margin-right:.45em}
+.cursor{display:inline-block;width:.5em;height:1.05em;background:var(--acento);vertical-align:-.16em;margin-left:.1em;animation:parpadeo 1s steps(2) infinite}
+@keyframes parpadeo{50%{opacity:0}}
+.anual{display:grid;grid-template-columns:2.3em repeat(31,1fr);gap:.13em;align-items:center}
+.anual b{font-size:.5em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+.anual i{aspect-ratio:1/1.5;background:color-mix(in srgb,currentColor 12%,transparent);border-radius:.12em;opacity:0;transition:opacity .4s;transition-delay:var(--d,0s)}
+.anual i.no{visibility:hidden}
+.viva .anual i{opacity:1}
+.anual i[data-n="1"]{background:color-mix(in srgb,var(--acento) 42%,transparent)}.anual i[data-n="2"]{background:color-mix(in srgb,var(--acento) 68%,transparent)}
+.anual i[data-n="3"]{background:color-mix(in srgb,var(--acento) 86%,transparent)}.anual i[data-n="4"]{background:#fff}
+.meses{display:flex;justify-content:space-between;font-size:.5em;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.66;margin-top:.5em}
+.lista{display:grid;gap:.72em}
+.fila{display:grid;grid-template-columns:1.5em 1fr auto;align-items:baseline;gap:.5em;border-top:1px solid color-mix(in srgb,currentColor 22%,transparent);padding-top:.62em}
+.fila:first-child{border-top:0;padding-top:0}
+.fila .n{font-family:"Titulos";font-weight:900;font-stretch:150%;font-size:.9em;color:var(--acento)}
+.fila .que{font-weight:700;font-size:1.14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fila .cuanto{font-size:.7em;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.8;white-space:nowrap}
+.medida{display:grid;gap:.26em}
+.medida .arriba{display:flex;justify-content:space-between;align-items:baseline;gap:.8em;font-weight:700;font-size:.95em}
+.medida .arriba span:last-child{font-family:"Titulos";font-weight:900;font-stretch:140%;font-size:.86em;color:var(--acento)}
+.barra{height:.42em;background:color-mix(in srgb,currentColor 18%,transparent);border-radius:9px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:var(--acento);transition:width 1.1s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,.5s)}
+.viva .barra i{width:var(--w)}
+.reloj{display:flex;align-items:flex-end;gap:.16em;height:8.5em}
+.reloj i{flex:1;background:color-mix(in srgb,currentColor 30%,transparent);height:0;transition:height .9s cubic-bezier(.2,.8,.2,1);transition-delay:var(--d,0s)}
+.reloj i.pico{background:var(--acento)}
+.viva .reloj i{height:var(--h)}
+.reloj.semana{gap:.5em}.meses.semana{display:grid;grid-template-columns:repeat(7,1fr);gap:.5em;text-align:center}
+.cifras{display:grid;grid-template-columns:1fr 1fr;gap:.7em}
+.cifra{padding:.95em .9em 1em;min-width:0}
+.cifra b.largo{font-size:1em;font-stretch:108%}
+.cifra b{display:block;font-family:"Titulos";font-weight:900;font-stretch:125%;font-size:1.55em;line-height:1;color:var(--acento);white-space:nowrap}
+.cifra span{display:block;font-size:.66em;font-weight:600;letter-spacing:.05em;text-transform:uppercase;opacity:.8;margin-top:.35em;line-height:1.25}
+.tira{display:grid;gap:0}
+.tira div{display:flex;justify-content:space-between;align-items:baseline;gap:1em;padding:.56em 0;border-top:1px dashed color-mix(in srgb,currentColor 36%,transparent);font-weight:600;font-size:.98em}
+.tira div:first-child{border-top:0;padding-top:0}
+.tira div b{font-family:"Titulos";font-weight:900;font-stretch:140%;color:var(--acento)}
+.tira div:last-child{padding-bottom:0}
+
+/* portada y cierre */
+.empezar{display:inline-flex;align-items:center;gap:.6em;background:var(--acento);color:#14191b;font-weight:800;font-size:.8em;letter-spacing:.03em;text-transform:uppercase;padding:.95em 1.5em;border-radius:99px}
+.tarjeta{flex:1;min-height:0;display:flex;justify-content:center}
+.tarjeta canvas{height:100%;max-width:100%;aspect-ratio:9/16;border-radius:.7em;box-shadow:0 .8em 2.4em rgba(0,0,0,.45);background:rgba(255,255,255,.08)}
+.muestras{display:flex;justify-content:center;gap:.6em;margin:.8em 0 .7em}
+.muestra{width:1.5em;height:1.5em;border-radius:50%;border:2px solid rgba(255,255,255,.4)}
+.muestra[aria-pressed="true"]{border-color:#fff;transform:scale(1.15)}
+.acciones{display:flex;gap:.5em}
+.accion{flex:1;background:#fff;color:#111;font-weight:800;font-size:.7em;letter-spacing:.03em;text-transform:uppercase;padding:1em .6em;border-radius:99px}
+.accion.b{background:rgba(0,0,0,.3);color:#fff;border:1px solid rgba(255,255,255,.5)}
+.pausado .avance i{opacity:.55}
+/* fondos claros: mismos componentes con tinta oscura */
+.claro .avance span{background:rgba(0,0,0,.16)}.claro .avance i{background:var(--tinta)}
+.claro .cabeza button{background:rgba(0,0,0,.1)}
+.claro .vidrio{background:linear-gradient(145deg,rgba(255,255,255,.36),rgba(255,255,255,.1));border-color:rgba(255,255,255,.7);
+  box-shadow:0 .9em 2.2em rgba(90,50,20,.1),inset 0 1px 0 rgba(255,255,255,.8)}
+.claro .vidrio.arena{background:linear-gradient(145deg,rgba(214,209,195,.82),rgba(188,184,172,.62));border-color:rgba(255,255,255,.6)}
+.claro .anual i[data-n="4"]{background:currentColor}
+.claro .empezar{color:#fff}
+.claro .accion{background:var(--tinta);color:#fff}.claro .accion.b{background:rgba(255,255,255,.4);color:var(--tinta);border-color:rgba(0,0,0,.3)}
+.claro .muestra{border-color:rgba(0,0,0,.25)}.claro .muestra[aria-pressed="true"]{border-color:var(--tinta)}
+.aviso{color:#fff;font:500 16px/1.5 system-ui;max-width:30em;padding:2em;text-align:center}
+@media (prefers-reduced-motion:reduce){.sube>span,.aparece,.barra i,.reloj i,.anual i{transition:none!important}}
+.quieto .sube>span,.quieto .aparece,.quieto .barra i,.quieto .reloj i,.quieto .anual i,.quieto canvas.fondo{transition:none!important}
+</style>
+</head>
+<body>
+<main class="escena" id="escena" aria-live="polite">
+  <canvas class="fondo" id="fondoA"></canvas><canvas class="fondo" id="fondoB"></canvas>
+  <div class="avance" id="avance"></div>
+  <header class="cabeza">
+    <div class="botones">
+      <button id="btnSonido" aria-label="Activar o silenciar la música"><svg viewBox="0 0 24 24" id="icoSonido"></svg></button>
+      <button id="btnPausa" aria-label="Pausar o seguir"><svg viewBox="0 0 24 24" id="icoPausa"></svg></button>
+    </div>
+  </header>
+  <section class="lamina" id="lamina"></section>
+  <footer class="pie"><div class="hechoPor" id="hechoPor" hidden><span>Hecho por</span><i id="logoPie" role="img" aria-label="Parallelo"></i></div><div class="sello">Claude Wrapped <span id="pieAnio"></span></div></footer>
+</main>
+
+<script>
+const DATOS = "%%DATOS%%";
+const LOGO = "%%LOGO%%";   // logo de Parallelo como máscara blanca transparente; se tiñe con el color del texto
+const QS = new URLSearchParams(location.search);
+const QUIETO = QS.has('quieto');           // sin avance automático ni animaciones (para capturas)
+const SIN_MOVIMIENTO = QUIETO || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ============ utilidades ============ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = new Intl.NumberFormat('es', { useGrouping: 'always', maximumFractionDigits: 0 });
+const num = n => nf.format(Math.round(n || 0));
+const dec = n => new Intl.NumberFormat('es', { maximumFractionDigits: 1 }).format(n || 0);
+const grande = n => n >= 1e9 ? dec(n / 1e9) + ' mil millones' : n >= 1e6 ? dec(n / 1e6) + (n >= 2e6 ? ' millones' : ' millón') : num(n);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const fecha = k => { const [, m, d] = k.split('-').map(Number); return `${d} de ${MESES[m - 1]}`; };
+const hora12 = h => `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+const veces = n => n === 1 ? '1 vez' : `${num(n)} veces`;
+const corto = s => String(s).split(':').pop();
+// Tokens en corto: "6.200" + "millones de tokens".
+const tokensCorto = n => n >= 1e6 ? num(n / 1e6) : num(n);
+const tokensEtiqueta = n => n >= 1e6 ? 'millones de tokens' : 'tokens';
+
+/* ============ temas: paleta y textura de cada fondo ============ */
+// manchas: [x, y, radio, color, opacidad] en fracciones del ancho/alto.
+// Seis temas en naranjas, crema y neutros. Un tema con claro:true tiene fondo claro y texto oscuro.
+const TEMAS = {
+  marea: { tinta: '#FFF8F0', acento: '#FFE3CC', base: ['#A84A2A', '#D97757'],
+    manchas: [[.6, .06, .6, '#9A4326', .8], [.14, .72, .62, '#C96442', .85], [.92, .98, .8, '#F0B089', .6], [1.02, .58, .34, '#FBE3D0', .22]] },
+  jade: { claro: true, tinta: '#141413', acento: '#C15F3C', base: ['#FAF9F5', '#F0EEE6'],
+    manchas: [[.6, .06, .6, '#F4F1EA', .8], [.14, .72, .62, '#E8E6DC', .9], [.92, .98, .8, '#F0C4A8', .6], [1.02, .58, .34, '#FFFFFF', .3]] },
+  fucsia: { claro: true, tinta: '#2A1208', acento: '#A8482A', base: ['#F8E1D0', '#EFB999'],
+    manchas: [[.6, .06, .6, '#FBEADD', .85], [.14, .72, .62, '#F0C0A0', .85], [.92, .98, .8, '#E49B77', .6], [1.02, .58, .34, '#FFF4EA', .3]] },
+  brasa: { tinta: '#FFF1DC', acento: '#FFCC7A', base: ['#2A0806', '#4A1409'],
+    manchas: [[.6, .06, .6, '#5A180C', .85], [.14, .72, .62, '#B8421C', .9], [.92, .98, .8, '#F0904A', .6], [1.02, .58, .34, '#FFE2B0', .2]] },
+  uva: { claro: true, tinta: '#141413', acento: '#B5532F', base: ['#D6D1C3', '#B8B5AA'],
+    manchas: [[.6, .06, .6, '#DEDACD', .85], [.14, .72, .62, '#C4BFB1', .85], [.92, .98, .8, '#A3A097', .5], [1.02, .58, .34, '#F4F1EA', .3]] },
+  foto: { tinta: '#FAF9F5', acento: '#D97757', mega: '#D97757', base: ['#141413', '#22201D'],
+    manchas: [[.6, .06, .6, '#2B2926', .85], [.14, .72, .62, '#3A332C', .8], [.92, .98, .8, '#6B4A38', .55], [1.02, .58, .34, '#D97757', .16]] },
+};
+const ORDEN_TEMAS = Object.keys(TEMAS);
+
+let _grano;
+function grano() {
+  if (_grano) return _grano;
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const x = c.getContext('2d'), im = x.createImageData(180, 180);
+  for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  x.putImageData(im, 0, 0);
+  return (_grano = c);
+}
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+
+// Pinta el fondo de un tema: manchas grandes y suaves de color, sin texturas.
+// `giro` mueve un poco las manchas para que cada lámina se vea distinta.
+function pintar(lienzo, tema, giro = 0, mascota = true) {
+  const T = TEMAS[tema], W = lienzo.width, H = lienzo.height, x = lienzo.getContext('2d');
+  const capa = document.createElement('canvas'); capa.width = W; capa.height = H;
+  const c = capa.getContext('2d');
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, T.base[0]); g.addColorStop(1, T.base[1]);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  T.manchas.forEach(([mx, my, r, color, a], i) => {
+    const cx = (mx + Math.sin(giro * 1.7 + i * 2.1) * .07) * W, cy = (my + Math.cos(giro * 1.3 + i) * .05) * H, R = r * H * .62;
+    const rg = c.createRadialGradient(cx, cy, 0, cx, cy, R);
+    rg.addColorStop(0, rgba(color, a)); rg.addColorStop(.5, rgba(color, a * .55)); rg.addColorStop(1, rgba(color, 0));
+    c.fillStyle = rg; c.fillRect(0, 0, W, H);
+  });
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  x.drawImage(capa, 0, 0);
+
+  // La flor cambia un poco de ángulo y tamaño en cada lámina; la mascota siempre queda derecha.
+  const vaiven = Math.sin(giro * 1.9);
+  relieve(x, W, H, flor, .2, .13 * W / H * 1.78, vaiven * .3, W * (.3 + .03 * vaiven), T.claro);
+  if (mascota) {
+    const mx = .78, my = 1 - .27 * W / H, R = W * .17, inclina = .1 * Math.cos(giro * 2.3);
+    relieve(x, W, H, fantasma, mx, my, inclina, R, T.claro);
+    relieve(x, W, H, cara, mx, my, inclina, R, T.claro, true);
+  }
+  if (!T.claro) {
+    const velo = x.createLinearGradient(0, 0, W, H);
+    velo.addColorStop(0, 'rgba(0,0,0,.22)'); velo.addColorStop(.6, 'rgba(0,0,0,.08)'); velo.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = velo; x.fillRect(0, 0, W, H);
+  }
+  x.globalCompositeOperation = 'overlay'; x.globalAlpha = .1;
+  x.fillStyle = x.createPattern(grano(), 'repeat'); x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+}
+
+// Marcas de agua en relieve, del mismo color del fondo: solo se ven su luz y su sombra, como talladas en la lámina.
+// Arriba a la izquierda va una flor abstracta; abajo a la derecha, la mascota del Wrapped (un fantasma).
+const PETALOS = [1, .9, 1.04, .94, 1.02, .9];   // largos un poco desiguales, para que se vea hecha a mano
+function flor(c, R) {
+  c.beginPath();
+  PETALOS.forEach((largo, i) => {
+    const L = R * largo, cuello = R * .2, punta = R * .23;   // el pétalo nace angosto y termina en una punta redonda
+    c.save(); c.rotate(i * Math.PI / 3 + .12);
+    c.moveTo(-cuello, 0); c.lineTo(-punta, -(L - punta));
+    c.arc(0, -(L - punta), punta, Math.PI, 0); c.lineTo(cuello, 0); c.closePath();
+    c.restore();
+  });
+  c.moveTo(R * .3, 0); c.arc(0, 0, R * .3, 0, Math.PI * 2);
+}
+// La mascota: un fantasma de sábana, con la cabeza redonda y el borde de abajo ondulado.
+function fantasma(c, R) {
+  const y0 = -R * .3, base = R * .72, ancho = R * .74;
+  c.beginPath();
+  c.moveTo(-ancho, base); c.lineTo(-R * .7, y0);
+  c.arc(0, y0, R * .7, Math.PI, 0);
+  c.lineTo(ancho, base);
+  // Tres ondas en el borde, de derecha a izquierda.
+  const paso = ancho * 2 / 3;
+  for (let i = 0; i < 3; i++) { const x1 = ancho - paso * i; c.quadraticCurveTo(x1 - paso / 2, base + R * .42, x1 - paso, base); }
+  c.closePath();
+}
+// Su cara: dos ojos ovalados y una boca pequeña, hundidos en la sábana.
+function cara(c, R) {
+  c.beginPath();
+  for (const lado of [-1, 1]) { c.moveTo(lado * R * .27 + R * .1, -R * .28); c.ellipse(lado * R * .27, -R * .28, R * .1, R * .15, 0, 0, Math.PI * 2); }
+  c.moveTo(R * .09, R * .08); c.ellipse(0, R * .08, R * .09, R * .12, 0, 0, Math.PI * 2);
+}
+// hundido = true invierte la luz, para detalles grabados dentro de otra forma.
+function relieve(x, W, H, forma, fx, fy, angulo, R, claro, hundido = false) {
+  const capa = document.createElement('canvas'); capa.width = W; capa.height = H;
+  const c = capa.getContext('2d'), d = Math.max(2, W / 150) * (hundido ? -.6 : 1);
+  c.translate(fx * W, fy * H); c.rotate(angulo);
+  const sello = (dx, dy, sombra, relleno) => { c.save(); c.translate(dx, dy); c.shadowBlur = Math.abs(d) * 1.6; c.shadowColor = sombra; c.fillStyle = relleno; forma(c, R); c.fill(); c.restore(); };
+  sello(d, d * 1.3, claro ? 'rgba(60,40,20,.34)' : 'rgba(0,0,0,.5)', claro ? 'rgba(60,40,20,.2)' : 'rgba(0,0,0,.3)');
+  sello(-d, -d * 1.3, claro ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.4)', claro ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.2)');
+  c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; forma(c, R); c.fill();   // la cara queda del color del fondo
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = hundido ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.035)'; forma(c, R); c.fill();
+  x.globalAlpha = .75; x.drawImage(capa, 0, 0); x.globalAlpha = 1;
+}
+
+/* ============ música: sintetizada en el navegador, sin archivos ============ */
+const Musica = (() => {
+  let ctx, salida, filtro, reloj, paso = 0, cuando = 0, nivel = 0, callado = QS.has('silencio'), andando = false;
+  const TEMPO = 94, DUR = 60 / TEMPO / 4;                      // semicorcheas
+  const hz = semitono => 110 * Math.pow(2, semitono / 12);      // desde La2
+  // Cuatro compases: La menor, Fa, Do, Sol. Notas en semitonos desde La.
+  const ACORDES = [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 10]];
+  const sobre = (g, t, ataque, cae, pico) => { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(pico, t + ataque); g.gain.exponentialRampToValueAtTime(0.0001, t + ataque + cae); };
+  function voz(tipo, f, t, ataque, cae, pico, corte) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = tipo; o.frequency.value = f; sobre(g, t, ataque, cae, pico);
+    let nodo = o;
+    if (corte) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = corte; o.connect(lp); nodo = lp; }
+    nodo.connect(g).connect(filtro); o.start(t); o.stop(t + ataque + cae + .05);
+  }
+  let ruidoBuf;
+  function ruido(t, cae, pico, paso_alto) {
+    const s = ctx.createBufferSource(), g = ctx.createGain(), hp = ctx.createBiquadFilter();
+    s.buffer = ruidoBuf; hp.type = 'highpass'; hp.frequency.value = paso_alto; sobre(g, t, .002, cae, pico);
+    s.connect(hp).connect(g).connect(filtro); s.start(t, Math.random() * .5); s.stop(t + cae + .05);
+  }
+  function bombo(t) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + .16);
+    sobre(g, t, .003, .26, .8); o.connect(g).connect(filtro); o.start(t); o.stop(t + .35);
+  }
+  function tocar(n, t) {
+    const enCompas = n % 16, acorde = ACORDES[Math.floor(n / 16) % 4];
+    if (enCompas === 0) for (const s of acorde) voz('sawtooth', hz(s + 12), t, .5, DUR * 15, .045, 900 + nivel * 260);
+    if (nivel >= 1 && (enCompas === 0 || enCompas === 6 || enCompas === 10)) voz('triangle', hz(acorde[0] - 12), t, .01, DUR * 3.2, .34, 420);
+    if (nivel >= 2) { if (enCompas % 8 === 0) bombo(t); if (enCompas % 4 === 2) ruido(t, .04, .07, 8000); }
+    if (nivel >= 3 && enCompas % 2 === 0) voz('square', hz(acorde[(enCompas / 2 * 3) % 4] + 24), t, .004, DUR * 1.6, .035, 2600);
+    if (nivel >= 4) { if (enCompas % 8 === 4) ruido(t, .16, .16, 1500); if (enCompas % 2 === 1) ruido(t, .025, .04, 9500); if (enCompas === 14) bombo(t); }
+  }
+  function latido() { while (cuando < ctx.currentTime + .12) { tocar(paso++, cuando); cuando += DUR; } }
+  function volumen() { if (ctx) salida.gain.setTargetAtTime(callado ? 0 : .5, ctx.currentTime, .08); }
+  return {
+    get suena() { return andando && !callado; },
+    arrancar() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ctx = new AC(); salida = ctx.createGain(); salida.gain.value = 0;
+        const compresor = ctx.createDynamicsCompressor(); filtro = ctx.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 9000;
+        filtro.connect(compresor).connect(salida).connect(ctx.destination);
+        ruidoBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const d = ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      ctx.resume(); if (!andando) { andando = true; cuando = ctx.currentTime + .08; reloj = setInterval(latido, 25); }
+      volumen();
+    },
+    nivel(n) { nivel = n; },
+    alternar() { callado = !callado; if (!callado && !andando) this.arrancar(); volumen(); return callado; },
+    pausa(si) { if (!ctx) return; si ? ctx.suspend() : ctx.resume(); },
+  };
+})();
+
+/* ============ láminas ============ */
+const sube = (txt, d = 0) => `<span class="sube" style="--d:${d}s"><span>${txt}</span></span>`;
+const mega = (lineas, tam, extra = '') => `<div class="mega" data-cabe="${tam}" style="font-size:${tam}em;${extra}">${lineas.map((l, i) => sube(l, .12 * i)).join('')}</div>`;
+const aparece = (html, d = .5, cls = 'frase') => `<p class="${cls} aparece" style="--d:${d}s">${html}</p>`;
+const contar = (n, antes = '') => `<span data-contar="${Math.round(n)}" data-antes="${antes}">${antes}${num(n)}</span>`;
+
+const cifras = (lista, d = .5, columnas = 2, extra = '') => `<div class="cifras aparece" style="--d:${d}s;grid-template-columns:repeat(${columnas},1fr)">${
+  lista.map(([valor, etiqueta], i) => `<div class="cifra vidrio ${extra}"><b${String(valor).length > 7 ? ' class="largo"' : ''}>${valor}</b><span>${etiqueta}</span></div>`).join('')}</div>`;
+
+function armarLaminas(D) {
+  const t = D.totales, L = [];
+  const pon = o => L.push(o);
+
+  pon({ id: 'portada', tema: 'foto', energia: 0, espera: true, cuerpo: () => `
+    ${mega(['Claude', 'Wrapped'], 3.3)}
+    <dl class="ficha aparece" style="--d:.5s;margin-top:1.6em"><dt>Año</dt><dd>${D.anio}</dd><dt>De</dt><dd>${esc(D.nombre)}</dd></dl>
+    <div class="aparece" style="--d:.8s;margin:1.8em 0 1.2em"><button class="empezar" id="btnEmpezar">Empezar</button></div>
+    ${aparece('Sube el volumen. Toca a la derecha para avanzar.', 1, 'nota')}` });
+
+  if (D.primerPrompt) pon({ id: 'primero', tema: 'marea', energia: 1, dur: 8, cuerpo: () => `
+    <div class="titulo">${sube('Tu primer')}${sube('prompt del año', .1)}</div>
+    <div class="caja vidrio aparece" style="--d:.5s;margin-top:1.4em"><span id="tecleo"></span><span class="cursor"></span></div>
+    <dl class="ficha aparece" style="--d:.9s;margin-top:1.2em"><dt>Fecha</dt><dd>${fecha(D.primerPrompt.fecha)}</dd></dl>
+    <div style="height:1.3em"></div>
+    ${aparece('Y de ahí en adelante no paraste.', 1.5)}`,
+    entrar(el) {
+      const destino = el.querySelector('#tecleo'), texto = D.primerPrompt.texto;
+      if (SIN_MOVIMIENTO) { destino.textContent = texto; return; }
+      let i = 0; const paso = Math.max(14, Math.min(42, 3200 / texto.length));
+      return setInterval(() => { if (i <= texto.length) destino.textContent = texto.slice(0, i++); }, paso);
+    } });
+
+  pon({ id: 'dias', tema: 'jade', energia: 1, cuerpo: () => `
+    ${mega([contar(t.diasActivos)], 4.6)}
+    <div class="titulo aparece" style="--d:.3s;margin-top:.3em">Días usando Claude</div>
+    <div style="height:1.3em"></div>
+    <div class="vidrio c1 aparece" style="--d:.45s;padding:1em .9em">${calendario(D)}</div>
+    <div style="height:1.2em"></div>
+    ${aparece(`Tu mejor racha: <b>${num(t.racha)} días seguidos</b>.`, 1.1)}` });
+
+  pon({ id: 'numeros', tema: 'brasa', energia: 2, cuerpo: () => `
+    <div class="titulo">${sube('Tu año')}${sube('en números', .1)}</div>
+    <div style="height:1.4em"></div>
+    ${cifras([[num(t.horas), 'horas con Claude'], [num(t.prompts), 'prompts enviados'], [grande(t.palabras), 'palabras que escribiste'], [grande(t.palabrasClaude), 'palabras que escribió Claude']], .4)}
+    ${t.horas >= 48 ? `<div style="height:1.3em"></div>${aparece(`Son <b>${dec(t.horas / 24)} días completos</b> con Claude.`, .9)}` : ''}` });
+
+  if (D.modelos.length) pon({ id: 'modelo', tema: 'foto', energia: 3, cuerpo: () => {
+    const [m, ...otros] = D.modelos, partes = m.nombre.split(' ');
+    return `
+    ${aparece('Tu modelo más usado', .1)}
+    <div style="height:.7em"></div>
+    ${mega(partes.length > 1 ? [esc(partes[0]), esc(partes.slice(1).join(' '))] : [esc(m.nombre)], 4.6)}
+    ${aparece(`Lo usaste en el <b>${m.porc}%</b> de las respuestas.`, .7)}
+    ${otros.length ? `<div class="empuja"></div><div class="lista vidrio aparece" style="--d:.8s;gap:.8em">${otros.slice(0, 3).map((o, i) => medida(esc(o.nombre), o.porc + '%', o.porc / m.porc * 100, .9 + i * .12)).join('')}</div>` : ''}`; } });
+
+  if (D.app) pon({ id: 'app', tema: 'jade', energia: 3, cuerpo: () => {
+    const c = [[num(D.app.chats), 'chats'], [num(D.app.mensajes), 'mensajes']];
+    if (D.app.artefactos) c.push([num(D.app.artefactos), 'artefactos']);
+    if (D.app.adjuntos) c.push([num(D.app.adjuntos), 'archivos subidos']);
+    return `
+    <div class="titulo" style="font-size:2em">${sube('También')}${sube('usaste la app', .1)}</div>
+    <div style="height:1.4em"></div>
+    ${cifras(c, .5, 2, 'arena')}
+    ${D.app.masLargo ? `<div style="height:1.3em"></div>${aparece(`Tu chat más largo: <b>${esc(D.app.masLargo.titulo)}</b> (${num(D.app.masLargo.mensajes)} mensajes).`, .9)}` : ''}`; } });
+
+  const usadas = D.skills.length ? D.skills : D.comandos;
+  if (usadas.length) pon({ id: 'skills', tema: 'uva', energia: 3, cuerpo: () => `
+    <div class="titulo">${sube(D.skills.length ? 'Tus skills' : 'Tus comandos')}${sube(D.skills.length ? 'más usadas' : 'más usados', .1)}</div>
+    <div style="height:1.4em"></div>
+    <div class="lista vidrio">${usadas.map((s, i) => `<div class="fila aparece" style="--d:${.4 + i * .14}s"><span class="n">${i + 1}</span><span class="que">${esc(corto(s.nombre))}</span><span class="cuanto">${veces(s.veces)}</span></div>`).join('')}</div>
+    <div style="height:1.2em"></div>
+    ${aparece(`La que más usaste fue <b>${esc(corto(usadas[0].nombre))}</b>.`, 1.2)}` });
+
+  if (D.herramientas.length) pon({ id: 'herramientas', tema: 'brasa', energia: 3, cuerpo: () => {
+    const max = D.herramientas[0].veces;
+    return `
+    ${mega([contar(t.usosHerramientas)], 3.6)}
+    ${aparece('veces Claude usó una herramienta.', .4)}
+    <div style="height:1.3em"></div>
+    <div class="lista vidrio aparece" style="--d:.5s;gap:.7em">${D.herramientas.slice(0, 5).map((h, i) => medida(esc(h.nombre), num(h.veces), h.veces / max * 100, .6 + i * .1)).join('')}</div>
+    ${t.lineas ? `<div style="height:1.1em"></div>${aparece(`<b>${grande(t.lineas)} líneas</b> escritas${t.commits ? ` y ${num(t.commits)} commits` : ''}.`, 1.2)}` : ''}`; } });
+
+  if (D.generos.length > 1) pon({ id: 'usos', tema: 'fucsia', energia: 3, cuerpo: () => `
+    <div class="titulo">${sube('En qué')}${sube('usaste Claude', .1)}</div>
+    <div style="height:1.4em"></div>
+    <div class="lista vidrio aparece" style="--d:.3s;gap:.8em">${D.generos.map((g, i) => medida(esc(g.nombre), g.porc + '%', g.porc / D.generos[0].porc * 100, .4 + i * .1)).join('')}</div>
+    <div style="height:1.2em"></div>
+    ${aparece(`Lo que más hiciste fue <b>${esc(D.generos[0].nombre.toLowerCase())}</b>.`, 1.1)}` });
+
+  pon({ id: 'horario', tema: 'uva', energia: 3, dur: 9, cuerpo: () => {
+    const max = Math.max(...D.reloj.horas, 1), p = D.reloj.pico;
+    // La semana llega de domingo a sábado; se muestra de lunes a domingo.
+    const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'], orden = [1, 2, 3, 4, 5, 6, 0];
+    const maxDia = Math.max(...D.semana, 1), diaPico = D.semana.indexOf(Math.max(...D.semana));
+    return `
+    ${aparece('La hora en que más usas Claude', .1)}
+    <div style="height:.5em"></div>
+    ${mega([hora12(p)], 4.2)}
+    <div style="height:1em"></div>
+    <div class="vidrio c1 aparece" style="--d:.3s"><div class="reloj" style="height:6em">${D.reloj.horas.map((v, h) => `<i class="${h === p ? 'pico' : ''}" style="--h:${Math.max(2, v / max * 100)}%;--d:${.5 + h * .025}s"></i>`).join('')}</div>
+    <div class="meses"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div></div>
+    <div style="height:.7em"></div>
+    <div class="vidrio c2 aparece" style="--d:.6s"><div class="reloj semana" style="height:3.6em">${orden.map((k, i) => `<i class="${k === diaPico ? 'pico' : ''}" style="--h:${Math.max(4, D.semana[k] / maxDia * 100)}%;--d:${.8 + i * .05}s"></i>`).join('')}</div>
+    <div class="meses semana">${orden.map(k => `<span>${DIAS[k].slice(0, 3)}</span>`).join('')}</div></div>
+    <div style="height:1em"></div>
+    ${aparece(`Tu día favorito es el <b>${DIAS[diaPico]}</b>.`, 1)}`; } });
+
+  if (D.diaTop) pon({ id: 'dia', tema: 'marea', energia: 4, cuerpo: () => {
+    const [d, , m] = fecha(D.diaTop.fecha).split(' ');
+    const c = [[num(D.diaTop.prompts), 'prompts']];
+    if (D.diaTop.horas) c.push([dec(D.diaTop.horas), 'horas']);
+    if (D.diaTop.sesiones) c.push([num(D.diaTop.sesiones), 'sesiones']);
+    return `
+    ${aparece('Hubo un día en que se te fue la mano', .1)}
+    <div style="height:1em"></div>
+    ${mega([d, 'de ' + m], 4.2)}
+    <div style="height:1.3em"></div>
+    ${cifras(c, .7, c.length)}
+    <div style="height:1.2em"></div>
+    ${aparece(D.diaTop.horas >= 8 ? 'Esperamos que al menos hayas almorzado.' : 'Corto, pero intenso.', 1)}`; } });
+
+  pon({ id: 'trato', tema: 'fucsia', energia: 4, dur: 9, cuerpo: () => {
+    const c = D.confesiones;
+    const filas = [['Dijiste "por favor"', c.porfavor], ['Dijiste "gracias"', c.gracias], ['Dijiste groserías', c.groserias], ['Te quejaste', c.reclamos],
+      ['Escribiste en mayúsculas', c.gritos], ['Lo interrumpiste', c.interrupciones], ['Claude te dio la razón', c.razon]].filter(f => f[1] > 0);
+    return `
+    <div class="titulo">${sube('Cómo le')}${sube('hablaste a Claude', .1)}</div>
+    <div style="height:1.4em"></div>
+    <div class="tira vidrio">${filas.map((f, i) => `<div class="aparece" style="--d:${.4 + i * .12}s"><span>${f[0]}</span><b>${num(f[1])}</b></div>`).join('') || '<div><span>Nada que contar</span><b>0</b></div>'}</div>
+    <div style="height:1.2em"></div>
+    ${aparece(c.porfavor + c.gracias >= c.groserias + c.reclamos ? 'Fuiste más amable que grosero. Bien ahí.' : 'Te quejaste más de lo que agradeciste.', 1.4)}`; } });
+
+  if (D.valor.usd > 0) pon({ id: 'valor', tema: 'foto', energia: 4, cuerpo: () => `
+    ${aparece('Si hubieras pagado todo a precio de API, tu año valdría', .1)}
+    <div style="height:1em"></div>
+    ${mega([contar(D.valor.usd, '$')], 4.4)}
+    <div class="titulo aparece" style="--d:.4s;margin-top:.3em">Dólares</div>
+    <div style="height:1.2em"></div>
+    ${cifras([[tokensCorto(t.tokens), tokensEtiqueta(t.tokens) + ' usados'], [num(t.horas), 'horas invertidas']], .6)}
+    <div style="height:1.2em"></div>
+    ${aparece('Si pagas suscripción, hiciste el negocio del año.', .9)}
+    <div style="height:.7em"></div>
+    ${aparece('Estimado con los precios de lista de cada modelo. No es lo que pagaste.', 1.1, 'nota')}` });
+
+  if (D.valor.top) pon({ id: 'top', tema: 'marea', energia: 4, cuerpo: () => `
+    ${aparece('Entre los usuarios de Claude Code estás en el', .1)}
+    <div style="height:.6em"></div>
+    ${mega(['Top', String(D.valor.top).replace('.', ',') + '%'], 5)}
+    <div style="height:1em"></div>
+    ${aparece(D.valor.top <= 5 ? 'Muy pocos usan Claude tanto como tú.' : 'Usas Claude más que la mayoría.', .7)}
+    <div style="height:.8em"></div>
+    ${aparece('Es un cálculo aproximado con datos públicos de Anthropic.', 1, 'nota')}` });
+
+  pon({ id: 'intriga', tema: 'uva', energia: 2, dur: 4, cuerpo: () => `
+    <div class="titulo" style="font-size:2em">${sube('Y tu')}${sube('personalidad', .12)}${sube('es...', .24)}</div>` });
+
+  const P = D.personalidad;
+  pon({ id: 'personalidad', tema: P.tema, energia: 4, dur: 11, cuerpo: () => `
+    ${aparece('Eres', .1)}
+    ${mega(P.nombre.split(' ').map(esc), 4.4)}
+    ${aparece(`<b>${esc(P.frase)}</b>`, .7)}
+    ${aparece(esc(P.desc), .9, 'nota" style="font-size:.8em;opacity:.92;margin-top:.6em')}
+    <div class="empuja"></div>
+    <div class="lista vidrio aparece" style="--d:1s;gap:.7em">${P.mezcla.map((m, i) => medida(esc(m.nombre), m.porc + '%', m.porc / P.mezcla[0].porc * 100, 1.1 + i * .12)).join('')}</div>` });
+
+  pon({ id: 'resumen', tema: P.tema, energia: 3, espera: true, cuerpo: () => `
+    <div class="tarjeta sinToque" id="marcoTarjeta" role="img" aria-label="Tu tarjeta de Claude Wrapped"></div>
+    <div class="muestras sinToque">${ORDEN_TEMAS.map(k => `<button class="muestra" data-tema="${k}" aria-label="Color ${k}" aria-pressed="false" style="background:linear-gradient(135deg,${TEMAS[k].manchas[1][3]},${TEMAS[k].base[0]})"></button>`).join('')}</div>
+    <div class="acciones sinToque"><button class="accion" id="btnGuardar">Guardar imagen</button><button class="accion b" id="btnCompartir">Compartir</button><button class="accion b" id="btnOtraVez">Ver de nuevo</button></div>
+    <p class="nota" style="margin-top:.7em;text-align:center">La tarjeta no muestra tus prompts ni tus proyectos. Proyecto independiente, sin relación con Anthropic ni Spotify.</p>`,
+    entrar(el) { Tarjeta.montar(el); } });
+  return L;
+}
+
+function medida(nombre, valor, porc, d) {
+  return `<div class="medida aparece" style="--d:${d}s"><div class="arriba"><span>${nombre}</span><span>${valor}</span></div><div class="barra"><i style="--w:${Math.max(3, porc)}%;--d:${d + .15}s"></i></div></div>`;
+}
+
+// Un renglón por mes, una celda por día. Más oscuro el color, más prompts ese día.
+function calendario(D) {
+  const valores = Object.values(D.calendario).sort((a, b) => a - b);
+  const corte = q => valores[Math.floor(valores.length * q)] || 1;
+  const c1 = corte(.25), c2 = corte(.5), c3 = corte(.8);
+  let html = '';
+  for (let m = 0; m < 12; m++) {
+    const dias = new Date(D.anio, m + 1, 0).getDate();
+    html += `<b>${MESES[m].slice(0, 3)}</b>`;
+    for (let d = 1; d <= 31; d++) {
+      if (d > dias) { html += '<i class="no"></i>'; continue; }
+      const v = D.calendario[`${D.anio}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`] || 0;
+      html += `<i data-n="${!v ? 0 : v <= c1 ? 1 : v <= c2 ? 2 : v <= c3 ? 3 : 4}" style="--d:${(.6 + m * .05 + d * .008).toFixed(3)}s"></i>`;
+    }
+  }
+  return `<div class="anual">${html}</div>`;
+}
+
+/* ============ tarjeta para compartir (1080 x 1920) ============ */
+const Tarjeta = (() => {
+  let tema;
+  const cargar = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+  async function dibujar() {
+    const D = DATOS, t = D.totales, T = TEMAS[tema], W = 1080, H = 1920, M = 84;
+    await Promise.all([document.fonts.load('900 100px Titulos'), document.fonts.load('600 30px Texto')]);
+    const c = document.createElement('canvas'); c.width = W; c.height = H; pintar(c, tema, 2);
+    const x = c.getContext('2d'); x.textBaseline = 'alphabetic';
+    // El ancho de la letra va dentro de ctx.font. Si el navegador no acepta esa forma, se usa la letra sin ensanchar.
+    const tit = (px, ancho = 'extra-expanded') => {
+      const conAncho = `900 ${ancho} ${px}px Titulos`;
+      x.font = '10px sans-serif'; x.font = conAncho;
+      return x.font.includes(`${px}px`) ? conAncho : `900 ${px}px Titulos`;
+    };
+    const txt = (px, peso = 500) => `${peso} ${px}px Texto`;
+    const versal = (s, px, X, Y, peso = 700, alfa = 1, alinea = 'left') => { x.font = txt(px, peso); x.globalAlpha = alfa; x.fillStyle = T.tinta; x.textAlign = alinea; try { x.letterSpacing = '1.6px'; } catch {} x.fillText(s.toUpperCase(), X, Y); try { x.letterSpacing = '0px'; } catch {} x.globalAlpha = 1; x.textAlign = 'left'; };
+    // Ajusta el tamaño para que el texto quepa en el ancho.
+    const cabe = (s, px, ancho) => { x.font = tit(px); const w = x.measureText(s).width; return w > ancho ? Math.floor(px * ancho / w) : px; };
+
+    const ancho = W - M * 2, recorta = (txt, max) => { let r = txt; while (r.length > 1 && x.measureText(r).width > max) r = r.slice(0, -1); return r === txt ? txt : r.trimEnd() + '…'; };
+    versal(`Claude Wrapped ${D.anio}`, 28, M, 124, 700, .8);
+    // "Pablo, tu año con Claude"
+    const l1 = `${D.nombre}, tu año`.toUpperCase(), l2 = 'CON CLAUDE';
+    const pxT = Math.min(cabe(l1, 92, ancho), cabe(l2, 92, ancho));
+    x.fillStyle = T.tinta; x.font = tit(pxT); x.fillText(l1, M - 3, 250); x.fillText(l2, M - 3, 250 + pxT * .98);
+    let y = 250 + pxT * .98 + 150;
+
+    // La personalidad va dentro de una tarjeta de vidrio para que resalte frente al título.
+    const lineas = D.personalidad.nombre.toUpperCase().split(' '), relleno = 44, dentro = ancho - relleno * 2;
+    const px = Math.min(...lineas.map(l => cabe(l, 138, dentro)));
+    x.font = txt(36, 600); const frase = partir(x, D.personalidad.frase, dentro);
+    const arriba = y - 70, alto = 64 + 40 + lineas.length * px * .94 + 56 + frase.length * 46 + 30;
+    const caja = new Path2D(); caja.roundRect(M, arriba, ancho, alto, 44);
+    const brillo = x.createLinearGradient(M, arriba, M + ancho, arriba + alto);
+    brillo.addColorStop(0, T.claro ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.2)'); brillo.addColorStop(1, T.claro ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.05)');
+    x.save(); x.shadowColor = 'rgba(0,0,0,.22)'; x.shadowBlur = 50; x.shadowOffsetY = 18; x.fillStyle = brillo; x.fill(caja); x.restore();
+    x.lineWidth = 2; x.strokeStyle = T.claro ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.32)'; x.stroke(caja);
+    y = arriba + 64;
+    versal('Mi personalidad', 26, M + relleno, y, 600, .7);
+    x.fillStyle = T.mega || T.acento; y += 14;
+    for (const l of lineas) { y += px * .94; x.font = tit(px); x.fillText(l, M + relleno - 4, y); }
+    y += 56; x.fillStyle = T.tinta; x.font = txt(36, 600);
+    for (const l of frase) { x.fillText(l, M + relleno, y); y += 46; }
+    y = arriba + alto;
+
+    // Dos columnas: modelos y skills más usados.
+    const skills = (D.skills.length ? D.skills : D.comandos.length ? D.comandos : D.herramientas).slice(0, 3).map(k => corto(k.nombre));
+    const tituloSkills = D.skills.length ? 'Skills más usadas' : D.comandos.length ? 'Comandos más usados' : 'Herramientas más usadas';
+    const yC = Math.max(y + 96, 930), columna = (titulo, items, X) => {
+      versal(titulo, 26, X, yC, 600, .7);
+      items.forEach((it, i) => {
+        const Y = yC + 76 + i * 68;
+        x.fillStyle = T.acento; x.font = tit(34, 'expanded'); x.fillText(String(i + 1), X, Y);
+        x.fillStyle = T.tinta; x.font = txt(40, 700); x.fillText(recorta(it, ancho / 2 - 80), X + 52, Y);
+      });
+    };
+    if (D.modelos.length) columna('Modelos más usados', D.modelos.slice(0, 3).map(m => m.nombre), M);
+    if (skills.length) columna(tituloSkills, skills, D.modelos.length ? M + ancho / 2 + 12 : M);
+
+    const cifras = [[num(t.horas), 'horas invertidas'], [t.tokens ? tokensCorto(t.tokens) : num(t.racha), t.tokens ? tokensEtiqueta(t.tokens) + ' usados' : 'días de racha'], [num(t.prompts), 'prompts'], [num(t.diasActivos), 'días activos']];
+    const y0 = yC + 76 + 3 * 68 + 150;
+    cifras.forEach(([n, etiqueta], i) => {
+      const X = M + (i % 2) * (ancho / 2 + 12), Y = y0 + Math.floor(i / 2) * 196;
+      x.fillStyle = T.claro ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.4)'; x.fillRect(X, Y - 100, ancho / 2 - 24, 2);
+      x.fillStyle = T.acento; x.font = tit(cabe(n, 84, ancho / 2 - 30)); x.fillText(n, X - 2, Y);
+      versal(etiqueta, 25, X, Y + 42, 600, .8);
+    });
+
+    // Pie: nombre del Wrapped a la izquierda y "Hecho por" con el logo de Parallelo a la derecha.
+    const logo = await new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = LOGO; });
+    let ocupado = 0;
+    if (logo) {
+      const alto = 58, anchoLogo = Math.round(logo.width / logo.height * alto);
+      const sello = document.createElement('canvas'); sello.width = anchoLogo; sello.height = alto;
+      const s = sello.getContext('2d'); s.drawImage(logo, 0, 0, anchoLogo, alto);
+      s.globalCompositeOperation = 'source-in'; s.fillStyle = T.tinta; s.fillRect(0, 0, anchoLogo, alto);
+      x.drawImage(sello, W - M - anchoLogo, H - 92 - alto * .76);
+      versal('Hecho por', 22, W - M - anchoLogo - 18, H - 96, 600, .7, 'right');
+      x.font = txt(22, 600); ocupado = anchoLogo + 18 + x.measureText('HECHO POR').width + 30 + 48;
+    }
+    x.fillStyle = T.mega || T.tinta; x.font = tit(cabe('CLAUDE WRAPPED', 40, ancho - ocupado)); x.fillText('CLAUDE WRAPPED', M - 2, H - 94);
+    return c;
+  }
+  function partir(x, s, ancho) {
+    const out = []; let l = '';
+    for (const w of s.split(' ')) { const p = l ? l + ' ' + w : w; if (x.measureText(p).width > ancho && l) { out.push(l); l = w; } else l = p; }
+    if (l) out.push(l); return out;
+  }
+  // El lienzo se muestra tal cual en la página; la imagen solo se genera al guardar o compartir.
+  let lienzo;
+  async function refrescar(raiz) {
+    lienzo = await dibujar();
+    raiz.querySelector('#marcoTarjeta')?.replaceChildren(lienzo);
+    raiz.querySelectorAll('.muestra').forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === tema));
+  }
+  const comoBlob = () => new Promise(r => lienzo ? lienzo.toBlob(r, 'image/png') : r(null));
+  const nombreArchivo = () => `claude-wrapped-${DATOS.anio}.png`;
+  return {
+    dibujar, set tema(v) { tema = v; },
+    montar(raiz) {
+      tema ||= DATOS.personalidad.tema; refrescar(raiz);
+      raiz.querySelectorAll('.muestra').forEach(b => b.onclick = () => { tema = b.dataset.tema; refrescar(raiz); });
+      const guardar = async () => {
+        const blob = await comoBlob(); if (!blob) return;
+        const u = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = u; a.download = nombreArchivo(); document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(u), 4000);
+      };
+      raiz.querySelector('#btnGuardar').onclick = guardar;
+      const compartir = raiz.querySelector('#btnCompartir');
+      if (!navigator.canShare) compartir.hidden = true;
+      compartir.onclick = async () => {
+        try {
+          const blob = await comoBlob(), archivo = new File([blob], nombreArchivo(), { type: 'image/png' });
+          if (navigator.canShare({ files: [archivo] })) await navigator.share({ files: [archivo], title: 'Mi Claude Wrapped' }); else guardar();
+        } catch {}
+      };
+      raiz.querySelector('#btnOtraVez').onclick = () => Historia.ir(1);
+    },
+  };
+})();
+
+/* ============ reproductor ============ */
+const Historia = (() => {
+  const escena = $('#escena'), lamina = $('#lamina'), fondos = [$('#fondoA'), $('#fondoB')];
+  let L = [], i = -1, cara = 0, pausado = false, inicio = 0, transcurrido = 0, limpieza = null, cuadro;
+
+  function medir() {
+    const r = escena.getBoundingClientRect();
+    escena.style.fontSize = (r.width / 25) + 'px';
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    for (const f of fondos) { f.width = Math.round(r.width * dpr); f.height = Math.round(r.height * dpr); }
+    if (i >= 0) { pintar(fondos[cara], L[i].tema, i); encajar(); }
+  }
+  // Achica los títulos gigantes hasta que quepan en el ancho de la lámina.
+  function encajar() {
+    const ancho = lamina.clientWidth;
+    lamina.querySelectorAll('[data-cabe]').forEach(el => {
+      el.style.fontSize = el.dataset.cabe + 'em';
+      let max = 0; el.querySelectorAll('.sube>span').forEach(s => { max = Math.max(max, s.offsetWidth); });
+      if (max > ancho) el.style.fontSize = (el.dataset.cabe * ancho / max * .985).toFixed(3) + 'em';
+    });
+  }
+  function conteos() {
+    lamina.querySelectorAll('[data-contar]').forEach(el => {
+      const meta = +el.dataset.contar, antes = el.dataset.antes || '';
+      if (SIN_MOVIMIENTO) return;
+      const t0 = performance.now(), dura = 1300;
+      el.textContent = antes + num(meta);            // reserva el ancho final para que el ajuste no salte
+      (function tic(ahora) { const p = Math.min(1, (ahora - t0) / dura), suave = 1 - Math.pow(1 - p, 3); el.textContent = antes + num(meta * suave); if (p < 1 && el.isConnected) requestAnimationFrame(tic); })(t0);
+    });
+  }
+  function mostrar(n) {
+    if (n < 0 || n >= L.length) return;
+    if (typeof limpieza === 'number') clearInterval(limpieza);
+    i = n; const S = L[i], T = TEMAS[S.tema];
+    cara = 1 - cara; pintar(fondos[cara], S.tema, i);
+    fondos[cara].classList.add('visible'); fondos[1 - cara].classList.remove('visible');
+    escena.style.setProperty('--tinta', T.tinta); escena.style.setProperty('--acento', T.acento); escena.style.setProperty('--mega', T.mega || T.tinta);
+    escena.classList.toggle('claro', !!T.claro);
+    // Fondo por fuera de la lámina: el color del tema mezclado con un tono oscuro, para que acompañe sin competir.
+    const [, medio, luz] = T.manchas, oscuro = T.claro ? '#3a302a' : '#140c09';
+    const mezcla = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, ${oscuro})`;
+    const fuera = T.claro ? [mezcla(luz[3], 78), mezcla(medio[3], 50), mezcla(luz[3], 62), mezcla(medio[3], 66)]
+      : [mezcla(medio[3], 72), mezcla(T.base[1], 46), mezcla(luz[3], 50), mezcla(medio[3], 34)];
+    fuera.forEach((c, k) => document.body.style.setProperty(`--fuera${k + 1}`, c));
+    lamina.classList.remove('viva'); lamina.innerHTML = S.cuerpo(); encajar();
+    if (SIN_MOVIMIENTO) lamina.classList.add('viva'); else requestAnimationFrame(() => requestAnimationFrame(() => lamina.classList.add('viva')));
+    conteos();
+    limpieza = S.entrar ? S.entrar(lamina) : null;
+    $('#hechoPor').hidden = S.id !== 'resumen';
+    Musica.nivel(S.energia);
+    document.querySelectorAll('#avance i').forEach((b, k) => { b.style.width = k < i ? '100%' : '0'; });
+    transcurrido = 0; inicio = performance.now();
+    const emp = $('#btnEmpezar'); if (emp) emp.onclick = e => { e.stopPropagation(); empezar(); };
+  }
+  function ciclo(ahora) {
+    cuadro = requestAnimationFrame(ciclo);
+    const S = L[i]; if (!S || S.espera || pausado || QUIETO) { inicio = ahora; return; }
+    transcurrido += ahora - inicio; inicio = ahora;
+    const dura = (S.dur || 7.5) * 1000, barra = document.querySelectorAll('#avance i')[i];
+    if (barra) barra.style.width = Math.min(100, transcurrido / dura * 100) + '%';
+    if (transcurrido >= dura) mostrar(i + 1);
+  }
+  function empezar() { Musica.arrancar(); iconos(); mostrar(1); }
+  function pausar(si) { pausado = si; escena.classList.toggle('pausado', si); Musica.pausa(si); iconos(); }
+  function iconos() {
+    $('#icoPausa').innerHTML = pausado ? '<path d="M8 5v14l11-7z"/>' : '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+    $('#icoSonido').innerHTML = Musica.suena ? '<path d="M4 9v6h4l5 4V5L8 9zm11.5 3a4 4 0 0 0-2-3.5v7a4 4 0 0 0 2-3.5z"/>' : '<path d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.4-2.4-1.2-1.2-2.4 2.4L13 8.4l-1.2 1.2 2.4 2.4-2.4 2.4 1.2 1.2 2.4-2.4 2.4 2.4 1.2-1.2z"/>';
+  }
+  function avanzar() { if (i === 0) return empezar(); if (i < L.length - 1) mostrar(i + 1); }
+  function volver() { if (i > 1) mostrar(i - 1); }
+
+  return {
+    ir: mostrar,
+    iniciar(datos) {
+      L = armarLaminas(datos);
+      if (QUIETO) escena.classList.add('quieto');
+      $('#pieAnio').textContent = datos.anio;
+      $('#logoPie').style.setProperty('--logo', `url("${LOGO}")`);
+      $('#avance').innerHTML = L.map(() => '<span><i></i></span>').join('');
+      medir(); addEventListener('resize', medir);
+      // Toque corto: avanzar o volver. Toque sostenido: pausa mientras dure.
+      let abajo = 0, sostenido = null, fueSostenido = false;
+      escena.addEventListener('pointerdown', e => { if (e.target.closest('button,.sinToque')) return; abajo = e.clientX; fueSostenido = false; sostenido = setTimeout(() => { fueSostenido = true; pausar(true); }, 260); });
+      const soltar = e => {
+        if (sostenido == null) return; clearTimeout(sostenido); sostenido = null;
+        if (fueSostenido) return pausar(false);
+        const r = escena.getBoundingClientRect(); (abajo - r.left) / r.width < .3 ? volver() : avanzar();
+      };
+      escena.addEventListener('pointerup', soltar);
+      escena.addEventListener('pointercancel', () => { clearTimeout(sostenido); sostenido = null; if (fueSostenido) pausar(false); });
+      $('#btnPausa').onclick = () => pausar(!pausado);
+      $('#btnSonido').onclick = () => { Musica.alternar(); iconos(); };
+      addEventListener('keydown', e => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); avanzar(); }
+        else if (e.key === 'ArrowLeft') volver();
+        else if (e.key === 'p') pausar(!pausado);
+        else if (e.key === 'm') { Musica.alternar(); iconos(); }
+      });
+      iconos();
+      document.fonts.ready.then(() => { mostrar(Math.min(L.length - 1, Math.max(0, +QS.get('lamina') || 0))); cuadro = requestAnimationFrame(ciclo); });
+    },
+  };
+})();
+
+if (typeof DATOS === 'object' && DATOS) Historia.iniciar(DATOS);
+else document.body.innerHTML = '<p class="aviso">Esta es la plantilla sin datos. Corre <b>node wrapped.mjs</b> para generar tu historia, o <b>node wrapped.mjs --demo</b> para verla con datos de muestra.</p>';
+</script>
+</body>
+</html>
